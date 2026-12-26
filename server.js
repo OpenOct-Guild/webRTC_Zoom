@@ -8,8 +8,8 @@ const path = require('path');
 const app = express();
 app.use(cors());
 
-// Serve static files from 'public' directory
-app.use(express.static(path.join(__dirname, 'public')));
+// The meeting page lives alongside the server.
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 // Create HTTP server
 const server = http.createServer(app);

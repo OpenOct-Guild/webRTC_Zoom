@@ -30,26 +30,87 @@
             flex-direction: column;
         }
 
-        .login-container {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background-color: rgba(0, 0, 0, 0.9);
+        #welcome:not([hidden]) {
+            flex: 1;
+            overflow: auto;
+            display: grid;
+            padding: clamp(24px, 7vw, 100px);
+            background: radial-gradient(ellipse at top right, #203c66, transparent 65%);
+        }
+
+        .intro {
+            margin: auto;
+            max-width: 42rem;
+        }
+
+        .brand {
             display: flex;
-            justify-content: center;
             align-items: center;
-            z-index: 1000;
+            gap: 12px;
+            font-size: 1.25rem;
+            color: #a8c7fa;
+            font-weight: 600;
+        }
+
+        .intro h1 {
+            margin: 32px 0 16px;
+            font-size: clamp(2.15rem, 7.5vw, 5rem);
+            letter-spacing: -0.045em;
+            line-height: 1.05;
+        }
+
+        .intro p:not(.brand) {
+            max-width: 38ch;
+            font-size: 1.2rem;
+            line-height: 1.5;
+            color: #d2d7df;
+        }
+
+        .intro .action-row {
+            justify-content: flex-start;
+            margin-top: 32px;
+        }
+
+        @media (max-width: 480px) {
+            .intro .btn { width: 100%; }
+        }
+
+        .intro .btn, .login-box .btn {
+            font-size: 1rem;
+            min-height: 44px;
+            border-radius: 24px;
+            padding-inline: 20px;
+        }
+
+        .intro .btn-primary, .login-box .btn-primary {
+            background: #a8c7fa;
+            color: #062750;
+        }
+
+        .login-box::backdrop {
+            background: rgba(0, 0, 0, 0.65);
         }
 
         .login-box {
+            margin: auto;
+            color: inherit;
+            border: 1px solid var(--gray-color);
             background-color: var(--dark-color);
             border-radius: 8px;
             padding: 30px;
             width: 400px;
             max-width: 90%;
             box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .login-form p {
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: #d2d7df;
+        }
+
+        #meeting:not([hidden]) {
+            display: contents;
         }
 
         .login-box h2 {
@@ -104,6 +165,8 @@
 
         .action-row {
             display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
             justify-content: space-between;
             margin-top: 10px;
         }
@@ -504,25 +567,43 @@
     </style>
 </head>
 <body>
-    <!-- Login screen -->
-    <div class="login-container" id="loginContainer">
-        <div class="login-box">
-            <h2>ConnectMeet</h2>
-            <div class="login-form">
-                <input type="text" id="nameInput" placeholder="Your Name" required>
-                <div class="action-row">
-                    <button class="btn btn-primary" id="createRoomBtn">Create Room</button>
-                    <button class="btn btn-secondary" id="joinRoomBtn">Join Room</button>
-                </div>
-                <div id="joinRoomSection" style="display: none; margin-top: 15px;">
-                    <input type="text" id="roomIdInput" placeholder="Enter Room ID">
-                    <button class="btn btn-primary" id="joinExistingRoomBtn">Join</button>
-                </div>
+    <main id="welcome">
+        <div class="intro">
+            <p class="brand">
+                <svg width="32" height="24" viewBox="0 0 32 24" fill="currentColor" aria-hidden="true">
+                    <rect y="2" width="21" height="20" rx="5"/>
+                    <path d="M23 9 32 3v18l-9-6Z"/>
+                </svg>
+                ConnectMeet
+            </p>
+            <h1>Bring everyone<br>into the room.</h1>
+            <p>Start a video call, share your screen and chat from your browser.</p>
+            <div class="action-row">
+                <button class="btn btn-primary" id="newMeetingBtn">Create a meeting</button>
+                <button class="btn btn-secondary" id="joinRoomBtn">Join with a room ID</button>
             </div>
         </div>
-    </div>
+    </main>
+
+    <dialog id="loginContainer" class="login-box" aria-labelledby="roomTitle">
+        <h2 id="roomTitle">Create a meeting</h2>
+        <form class="login-form">
+            <label for="nameInput">Your name</label>
+            <input type="text" id="nameInput" required autofocus>
+            <div id="joinRoomSection" hidden>
+                <label for="roomIdInput">Room ID</label>
+                <input type="text" id="roomIdInput">
+            </div>
+            <p>Your browser may ask for camera and microphone access when you continue.</p>
+            <div class="action-row">
+                <button type="button" class="btn btn-secondary" id="cancelBtn">Back</button>
+                <button type="submit" class="btn btn-primary" id="continueBtn">Create room</button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- Main app interface -->
+    <div id="meeting" hidden>
     <div class="room-info">
         <div class="room-id">
             <span>Room ID:</span>
@@ -598,11 +679,14 @@
         </div>
     </div>
 
+    </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.4.1/socket.io.min.js"></script>
     <script>
         // Config
 
-        const WS_SERVER = "https://webrtc-zoom.onrender.com";
+        const WS_SERVER = ['localhost', '127.0.0.1'].includes(location.hostname)
+            ? location.origin
+            : 'https://webrtc-zoom.onrender.com';
         // Global Variables
         let currentUser = {
             id: '',
@@ -626,11 +710,14 @@
         // DOM Elements
         const loginContainer = document.getElementById('loginContainer');
         const nameInput = document.getElementById('nameInput');
-        const createRoomBtn = document.getElementById('createRoomBtn');
+        const welcome = document.getElementById('welcome');
+        const meeting = document.getElementById('meeting');
+        const newMeetingBtn = document.getElementById('newMeetingBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
         const joinRoomBtn = document.getElementById('joinRoomBtn');
         const joinRoomSection = document.getElementById('joinRoomSection');
         const roomIdInput = document.getElementById('roomIdInput');
-        const joinExistingRoomBtn = document.getElementById('joinExistingRoomBtn');
+        const continueBtn = document.getElementById('continueBtn');
         const roomIdDisplay = document.getElementById('roomIdDisplay');
         const copyLinkBtn = document.getElementById('copyLinkBtn');
         const videoContainer = document.getElementById('videoContainer');
@@ -671,10 +758,12 @@
         function showNotification(message) {
             const notification = document.createElement('div');
             notification.className = 'notification';
-            notification.innerHTML = `
-                <div class="notification-message">${message}</div>
-            `;
-            document.body.appendChild(notification);
+            const text = document.createElement('div');
+            text.className = 'notification-message';
+            text.textContent = message;
+            notification.appendChild(text);
+            notification.setAttribute('role', 'status');
+            (loginContainer.open ? loginContainer : document.body).appendChild(notification);
             
             setTimeout(() => {
                 notification.style.animation = 'slideIn 0.3s reverse forwards';
@@ -739,13 +828,22 @@
         }
         
         async function getUserMedia(audioId, videoId) {
+            const userId = currentUser.id;
+            // Back or Escape can close the form while a permission prompt is open.
+            async function requestStream(options) {
+                const stream = await navigator.mediaDevices.getUserMedia(options);
+                if (userId === currentUser.id) return stream;
+                stream.getTracks().forEach(track => track.stop());
+            }
+
             const constraints = {
                 audio: audioId ? { deviceId: { exact: audioId } } : true,
                 video: videoId ? { deviceId: { exact: videoId }, width: { ideal: 1280 }, height: { ideal: 720 } } : true
             };
             
             try {
-                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                const stream = await requestStream(constraints);
+                if (!stream) return;
                 currentUser.stream = stream;
                 
                 // Add local video
@@ -753,6 +851,7 @@
                 
                 return stream;
             } catch (error) {
+                if (userId !== currentUser.id) return;
                 console.error('Error getting user media:', error);
                 showNotification('Failed to access camera/microphone. Please check permissions.');
                 
@@ -760,7 +859,8 @@
                 if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError' || 
                     error.name === 'NotReadableError' || error.name === 'TrackStartError') {
                     try {
-                        const audioOnlyStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                        const audioOnlyStream = await requestStream({ audio: true, video: false });
+                        if (!audioOnlyStream) return;
                         currentUser.stream = audioOnlyStream;
                         currentUser.videoEnabled = false;
                         toggleCameraBtn();
@@ -838,28 +938,6 @@
                 });
             });
             
-        // Function to update grid layout based on participant count
-        function updateGridLayout() {
-            const videos = document.querySelectorAll('.video-item:not(.pinned)');
-            const pinnedVideos = document.querySelectorAll('.video-item.pinned');
-            const totalCount = videos.length + pinnedVideos.length;
-            
-            console.log(`Updating grid layout with ${videos.length} regular videos and ${pinnedVideos.length} pinned videos`);
-            
-            // Adjust grid layout based on number of participants
-            if (totalCount <= 1) {
-                videoContainer.style.gridTemplateColumns = '1fr';
-            } else if (totalCount === 2) {
-                videoContainer.style.gridTemplateColumns = '1fr 1fr';
-            } else if (totalCount === 3 || totalCount === 4) {
-                videoContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
-            } else if (totalCount <= 9) {
-                videoContainer.style.gridTemplateColumns = 'repeat(3, 1fr)';
-            } else {
-                videoContainer.style.gridTemplateColumns = 'repeat(4, 1fr)';
-            }
-        }
-            
             // Handle muted audio tracks
             if (!isLocal) {
                 const audioTracks = stream.getAudioTracks();
@@ -907,6 +985,28 @@
             }
         }
         
+        // Function to update grid layout based on participant count
+        function updateGridLayout() {
+            const videos = document.querySelectorAll('.video-item:not(.pinned)');
+            const pinnedVideos = document.querySelectorAll('.video-item.pinned');
+            const totalCount = videos.length + pinnedVideos.length;
+
+            console.log(`Updating grid layout with ${videos.length} regular videos and ${pinnedVideos.length} pinned videos`);
+
+            // Adjust grid layout based on number of participants
+            if (totalCount <= 1) {
+                videoContainer.style.gridTemplateColumns = '1fr';
+            } else if (totalCount === 2) {
+                videoContainer.style.gridTemplateColumns = '1fr 1fr';
+            } else if (totalCount === 3 || totalCount === 4) {
+                videoContainer.style.gridTemplateColumns = 'repeat(2, 1fr)';
+            } else if (totalCount <= 9) {
+                videoContainer.style.gridTemplateColumns = 'repeat(3, 1fr)';
+            } else {
+                videoContainer.style.gridTemplateColumns = 'repeat(4, 1fr)';
+            }
+        }
+
         function removeVideoStream(userId) {
             const videoItem = document.getElementById(`video-item-${userId}`);
             if (videoItem) {
@@ -1328,6 +1428,14 @@
             // Create WebSocket connection
             socket = io(WS_SERVER);
             
+            socket.on('connect_error', () => {
+                if (!loginContainer.open) return;
+                socket.disconnect();
+                socket = null;
+                resetPreview();
+                showNotification('Cannot connect to the meeting server. Please try again.');
+            });
+
             // Connection established
             socket.on('connect', () => {
                 console.log('Connected to WebSocket server');
@@ -1351,6 +1459,7 @@
             
             // Error joining room
             socket.on('room-error', (data) => {
+                resetPreview();
                 showNotification(data.message || 'Failed to join room');
             });
             
@@ -1517,7 +1626,9 @@
             roomIdDisplay.textContent = roomId;
             
             // Hide login screen
-            loginContainer.style.display = 'none';
+            meeting.hidden = false;
+            welcome.hidden = true;
+            loginContainer.close();
             
             // Update participants list
             updateParticipantsList();
@@ -1564,78 +1675,81 @@
             chatMessages.innerHTML = '';
             participantsList.innerHTML = '';
             
-            // Show login screen
-            loginContainer.style.display = 'flex';
+            meeting.hidden = true;
+            welcome.hidden = false;
+            continueBtn.disabled = false;
+            newMeetingBtn.focus();
         }
         
         // Event Listeners
-        createRoomBtn.addEventListener('click', async () => {
-            const name = nameInput.value.trim();
-            
-            if (!name) {
-                showNotification('Please enter your name');
-                return;
+        function openMeetingForm(joining) {
+            document.getElementById('roomTitle').textContent = joining ? 'Join a meeting' : 'Create a meeting';
+            joinRoomSection.hidden = !joining;
+            roomIdInput.required = joining;
+            continueBtn.textContent = joining ? 'Join room' : 'Create room';
+            loginContainer.showModal();
+            nameInput.focus();
+        }
+
+        newMeetingBtn.addEventListener('click', () => openMeetingForm(false));
+        joinRoomBtn.addEventListener('click', () => openMeetingForm(true));
+        cancelBtn.addEventListener('click', () => loginContainer.close());
+
+        loginContainer.addEventListener('close', () => {
+            if (!meeting.hidden) return;
+            currentUser.id = null;
+            if (socket) {
+                socket.removeAllListeners();
+                socket.disconnect();
+                socket = null;
             }
-            
-            // Set user data
-            currentUser.id = generateId();
-            currentUser.name = name;
-            
-            try {
-                // Get user media
-                await getUserMedia();
-                
-                // Connect to server
-                socket.emit('create-room', {
-                    userId: currentUser.id,
-                    userName: currentUser.name
-                });
-                
-            } catch (error) {
-                console.error('Error creating room:', error);
-                showNotification('Failed to create room. Please try again.');
+            resetPreview();
+        });
+
+        function resetPreview() {
+            if (currentUser.stream) {
+                currentUser.stream.getTracks().forEach(track => track.stop());
+                currentUser.stream = null;
             }
-        });
-        
-        joinRoomBtn.addEventListener('click', () => {
-            joinRoomSection.style.display = 'block';
-        });
-        
-        joinExistingRoomBtn.addEventListener('click', async () => {
+            videoContainer.replaceChildren();
+            continueBtn.disabled = false;
+        }
+
+        loginContainer.querySelector('form').addEventListener('submit', async (event) => {
+            event.preventDefault();
             const name = nameInput.value.trim();
+            const joining = roomIdInput.required;
             const roomId = roomIdInput.value.trim();
-            
-            if (!name) {
-                showNotification('Please enter your name');
+            if (!name || (joining && !roomId)) {
+                showNotification(!name ? 'Please enter your name' : 'Please enter the room ID');
                 return;
             }
-            
-            if (!roomId) {
-                showNotification('Please enter a Room ID');
-                return;
-            }
-            
-            // Set user data
-            currentUser.id = generateId();
+
+            continueBtn.disabled = true;
+            const requestId = generateId();
+            currentUser.id = requestId;
             currentUser.name = name;
-            
             try {
-                // Get user media
-                await getUserMedia();
-                
-                // Connect to server
-                socket.emit('join-room', {
-                    roomId,
-                    userId: currentUser.id,
-                    userName: currentUser.name
-                });
-                
+                const stream = await getUserMedia();
+                if (requestId !== currentUser.id) return;
+                if (!stream || !loginContainer.open) {
+                    resetPreview();
+                    return;
+                }
+                getMediaDevices();
+                if (!socket) initializeWebSocket();
+                const user = { userId: currentUser.id, userName: name };
+                if (joining) {
+                    socket.emit('join-room', { ...user, roomId });
+                } else {
+                    socket.emit('create-room', user);
+                }
             } catch (error) {
-                console.error('Error joining room:', error);
-                showNotification('Failed to join room. Please try again.');
+                resetPreview();
+                showNotification('Could not start the meeting. Please try again.');
             }
         });
-        
+
         copyLinkBtn.addEventListener('click', () => {
             const roomLink = `${window.location.origin}${window.location.pathname}?room=${currentRoom.id}`;
             
@@ -1805,40 +1919,12 @@
             }
         });
         
-        // Handle URL params for direct join
-        function handleUrlParams() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const roomId = urlParams.get('room');
-            
-            if (roomId) {
-                roomIdInput.value = roomId;
-                joinRoomBtn.click();
-            }
+        // Keep direct invitations one step away from joining.
+        const invitedRoom = new URLSearchParams(window.location.search).get('room');
+        if (invitedRoom) {
+            roomIdInput.value = invitedRoom;
+            openMeetingForm(true);
         }
-        
-        // Initialize application
-        async function initApp() {
-            try {
-                // Request permissions early
-                await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-                
-                // Get available media devices
-                await getMediaDevices();
-                
-                // Initialize WebSocket
-                initializeWebSocket();
-                
-                // Check URL for direct room join
-                handleUrlParams();
-                
-            } catch (error) {
-                console.error('Error initializing app:', error);
-                showNotification('Failed to access media devices. Please check permissions.');
-            }
-        }
-        
-        // Start the application
-        initApp();
     </script>
 </body>
 </html>
