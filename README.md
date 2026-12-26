@@ -41,14 +41,15 @@ A simple WebRTC-based video conferencing system with a basic HTML/CSS frontend a
 ## Folder Structure
 ```
 📦 webrtc-video-conferencing
-├── 📂 public        # Frontend files (HTML, CSS, JS)
+├── 📜 index.html    # Welcome page and meeting interface
 ├── 📜 server.js     # Backend logic (Express, Socket.IO)
 └── 📜 package.json  # Project dependencies
 ```
 
 ## Usage
 - Visit `http://localhost:3000`.
-- Create a room or join an existing one.
+- Choose **Create a meeting** and enter your name, or choose **Join with a room ID** and enter your name and the room ID. An invitation link fills in the room ID for you.
+- Select **Back** or press Escape to return to the welcome page.
 - Allow access to the camera and microphone.
 - Invite participants to join.
 
